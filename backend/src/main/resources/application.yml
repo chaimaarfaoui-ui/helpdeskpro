@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: helpdesk-pro
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/helpdesk}
+    username: ${DB_USERNAME:helpdesk}
+    password: ${DB_PASSWORD:helpdesk}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is owned by Flyway, Hibernate only validates it
+  flyway:
+    enabled: true
+server:
+  port: 8080
+app:
+  jwt:
+    # DEV-ONLY default. Always override JWT_SECRET (>= 32 chars) outside local development.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  seed-demo: ${SEED_DEMO:true}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
