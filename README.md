@@ -4,6 +4,17 @@ A full-stack IT helpdesk ticketing system. Employees submit support tickets, tec
 
 Built as a portfolio project with **Spring Boot, PostgreSQL, JWT security, React and Docker**.
 
+## Live demo
+
+|             | URL                                                   |
+| ----------- | ----------------------------------------------------- |
+| Application | https://helpdesk-pro-lgu3.onrender.com                |
+| Swagger UI  | https://helpdeskpro-kclt.onrender.com/swagger-ui.html |
+
+Sign in with one of the [demo accounts](#demo-accounts).
+
+> Hosted on Render's free plan: the backend sleeps when idle, so the first request can take a few minutes. Please don't enter real data.
+
 ## Screenshots
 
 | Dashboard                               | Tickets                             |
@@ -36,7 +47,7 @@ Built as a portfolio project with **Spring Boot, PostgreSQL, JWT security, React
 | API docs       | springdoc OpenAPI (Swagger UI)                                                        |
 | Tests          | JUnit 5, Mockito                                                                      |
 | Frontend       | React 18, TypeScript, Vite, Tailwind CSS, Axios, React Router, Recharts, lucide-react |
-| Infrastructure | Docker, Docker Compose, nginx                                                         |
+| Infrastructure | Docker, Docker Compose, nginx, Render                                                 |
 
 ## Architecture
 
@@ -106,6 +117,20 @@ docker compose up --build
 
 Stop with `Ctrl+C`, then `docker compose down`. Add `-v` to also delete the database volume.
 
+## Deployment (Render)
+
+The live demo runs as three Render services. It does not use nginx: the frontend calls the API directly, and CORS allows the frontend's origin.
+
+| Service  | Render type          | Settings                                                                                                                                             |
+| -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database | PostgreSQL           | Frankfurt, free plan                                                                                                                                 |
+| Backend  | Web Service (Docker) | root `backend`, health check `/actuator/health`; variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SEED_DEMO`, `CORS_ALLOWED_ORIGINS` |
+| Frontend | Static Site          | root `frontend`, build `npm install && npm run build`, publish `dist`; variables `VITE_API_URL`, `NODE_VERSION=22`                                   |
+
+- `DB_URL` uses the JDBC format: `jdbc:postgresql://<host>:5432/<database>`
+- `VITE_API_URL` is the backend URL followed by `/api`
+- The static site needs a rewrite rule from `/*` to `/index.html` so that page refreshes work
+
 ## Demo accounts
 
 Created automatically on first start when `SEED_DEMO=true` (the default in `.env.example`).
@@ -150,7 +175,7 @@ Environment variables (see `.env.example`):
 | `SEED_DEMO`                                         | Insert demo users and tickets on first start                 |
 | `CORS_ALLOWED_ORIGINS`                              | Origins allowed to call the API directly                     |
 
-`.env` is git-ignored.
+`.env` is git-ignored. Hosting variables are listed under [Deployment](#deployment-render).
 
 ## Tests
 
@@ -207,7 +232,7 @@ docker-compose.yml
 
 ## Status and roadmap
 
-Verified: backend compiles and passes 19 unit tests, frontend type-checks and builds, the full stack runs with Docker Compose, and the admin, technician and employee workflows were exercised manually.
+Verified: backend compiles and passes 19 unit tests, frontend type-checks and builds, the full stack runs with Docker Compose, and the admin, technician and employee workflows were exercised manually on the local Docker setup. On the live deployment, admin sign-in and the dashboard have been checked.
 
 Planned improvements:
 
