@@ -1,79 +1,222 @@
 # HelpDesk Pro
 
-IT helpdesk ticket management. Employees submit tickets, technicians work and resolve them, admins manage users and monitor activity.
+A full-stack IT helpdesk ticketing system. Employees submit support tickets, technicians work them through a status workflow, and admins manage users and monitor activity from a dashboard.
 
-> **Status:** all source code is written, but it was authored in an environment without network access, so it has **not been compiled or tested yet**. Follow "First run checklist" below and fix anything that surfaces. See `docs/PROGRESS.md`.
+Built as a portfolio project with **Spring Boot, PostgreSQL, JWT security, React and Docker**.
+
+## Screenshots
+
+| Dashboard                               | Tickets                             |
+| --------------------------------------- | ----------------------------------- |
+| ![Dashboard](screenshots/dashboard.png) | ![Tickets](screenshots/tickets.png) |
+
+| Ticket detail and history                       | Users                           |
+| ----------------------------------------------- | ------------------------------- |
+| ![Ticket detail](screenshots/ticket-detail.png) | ![Users](screenshots/users.png) |
+
+![Login](screenshots/login.png)
 
 ## Features
-- JWT login/registration, BCrypt hashing, roles ADMIN / TECHNICIAN / EMPLOYEE, protected routes
-- Tickets: create, view, edit, delete, assign, status workflow, priority, category, comments, full history
-- Search, filters (status, priority, category, technician), sorting, pagination
-- Dashboard: totals, by status, by priority, technician workload, recent activity
-- User and technician management (create, edit, change role, activate/deactivate)
-- Swagger UI, Flyway migrations, centralized error handling, demo data
 
-## Stack
-Java 21, Spring Boot 3.5, Spring Security + JWT (jjwt), Spring Data JPA, PostgreSQL 16, Flyway, springdoc OpenAPI, JUnit 5 + Mockito, React 18 + TypeScript + Vite, Tailwind CSS, Axios, React Router, Recharts, lucide-react, Docker Compose.
+- **Authentication:** registration and login with JWT, BCrypt password hashing, protected routes
+- **Roles:** `ADMIN`, `TECHNICIAN`, `EMPLOYEE`, enforced on the server (not only in the UI)
+- **Tickets:** create, view, edit, delete, assign, change status, set priority, categorize, comment, full history
+- **Search and filters:** text search, status, priority, category, technician, sorting, pagination
+- **Dashboard:** totals, tickets by status and priority, technician workload, recent activity
+- **User management:** create users, change roles, activate or deactivate accounts
+- **Quality:** Flyway migrations, centralized error handling, input validation, Swagger UI, unit tests
+
+## Tech stack
+
+| Layer          | Technology                                                                            |
+| -------------- | ------------------------------------------------------------------------------------- |
+| Backend        | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA / Hibernate                |
+| Auth           | JWT (jjwt), BCrypt                                                                    |
+| Database       | PostgreSQL 16, Flyway migrations                                                      |
+| API docs       | springdoc OpenAPI (Swagger UI)                                                        |
+| Tests          | JUnit 5, Mockito                                                                      |
+| Frontend       | React 18, TypeScript, Vite, Tailwind CSS, Axios, React Router, Recharts, lucide-react |
+| Infrastructure | Docker, Docker Compose, nginx                                                         |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser: React + Tailwind] -->|HTTPS/JSON + Bearer JWT| N[nginx]
+    N -->|/api/*| API[Spring Boot REST API]
+    API --> DB[(PostgreSQL)]
+    F[Flyway migrations] --> DB
+```
+
+The backend follows a layered design:
+
+| Package               | Responsibility                                                     |
+| --------------------- | ------------------------------------------------------------------ |
+| `controller`          | HTTP only: routing, validation, status codes, role checks          |
+| `service`             | Business rules, transactions, ownership checks                     |
+| `repository`          | Spring Data JPA, dynamic search with Specifications                |
+| `entity`              | JPA entities: User, Ticket, Category, TicketComment, TicketHistory |
+| `dto` / `mapper`      | API contract (Java records) and entity-to-DTO mapping              |
+| `security` / `config` | JWT filter, security configuration, OpenAPI, demo-data seeder      |
+| `exception`           | Domain exceptions and one global error handler                     |
+
+More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Roles and permissions
+
+| Action        | Employee                  | Technician            | Admin             |
+| ------------- | ------------------------- | --------------------- | ----------------- |
+| See tickets   | own only                  | all                   | all               |
+| Create ticket | yes                       | yes                   | yes               |
+| Edit ticket   | own, while Open           | assigned to them      | any               |
+| Delete ticket | own, while Open           | no                    | any               |
+| Assign ticket | no                        | to themselves         | to any technician |
+| Change status | close own Resolved ticket | assigned tickets only | any valid move    |
+| Manage users  | no                        | no                    | yes               |
+
+## Ticket lifecycle
+
+```
+OPEN -> ASSIGNED -> IN_PROGRESS -> RESOLVED -> CLOSED
+```
+
+Only valid transitions are allowed (a limited number of back-steps exist, defined in `TicketStatus.allowedNext()`). Every action is recorded in the ticket history.
+
+## Quick start with Docker (recommended)
+
+Requirements: Docker Desktop (running).
+
+```bash
+# 1. Create your environment file
+cp .env.example .env            # Windows PowerShell: copy .env.example .env
+
+# 2. Edit .env: set POSTGRES_PASSWORD and a JWT_SECRET of at least 32 characters
+
+# 3. Build and start everything
+docker compose up --build
+```
+
+| Service     | URL                                   |
+| ----------- | ------------------------------------- |
+| Application | http://localhost:3000                 |
+| API         | http://localhost:8080                 |
+| Swagger UI  | http://localhost:8080/swagger-ui.html |
+
+> **Port 8080 already in use?** In `docker-compose.yml`, change the backend mapping from `"8080:8080"` to `"8081:8080"`. The app on port 3000 keeps working; Swagger moves to port 8081.
+
+Stop with `Ctrl+C`, then `docker compose down`. Add `-v` to also delete the database volume.
+
+## Demo accounts
+
+Created automatically on first start when `SEED_DEMO=true` (the default in `.env.example`).
+
+| Role       | Email                      | Password       |
+| ---------- | -------------------------- | -------------- |
+| Admin      | `admin@helpdesk.local`     | `Admin@123`    |
+| Technician | `tech@helpdesk.local`      | `Tech@1234`    |
+| Technician | `tech2@helpdesk.local`     | `Tech@1234`    |
+| Employee   | `employee@helpdesk.local`  | `Employee@123` |
+| Employee   | `employee2@helpdesk.local` | `Employee@123` |
+
+These are demo-only credentials. Set `SEED_DEMO=false` and use strong secrets outside local demos.
+
+## Run without Docker (development)
+
+Requirements: JDK 21, Maven 3.9+, Node 20+, a PostgreSQL 16 database.
+
+```bash
+# database only
+docker compose up -d db
+
+# backend (set DB_PASSWORD to your POSTGRES_PASSWORD)
+cd backend
+mvn spring-boot:run
+
+# frontend, in a second terminal
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173 (proxies /api to :8080)
+```
+
+## Configuration
+
+Environment variables (see `.env.example`):
+
+| Variable                                            | Purpose                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------ |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials                                         |
+| `JWT_SECRET`                                        | Signing key, at least 32 characters. Never commit a real one |
+| `JWT_EXPIRATION_MS`                                 | Token lifetime (default 24 h)                                |
+| `SEED_DEMO`                                         | Insert demo users and tickets on first start                 |
+| `CORS_ALLOWED_ORIGINS`                              | Origins allowed to call the API directly                     |
+
+`.env` is git-ignored.
+
+## Tests
+
+```bash
+# backend: 19 unit tests (no database needed)
+cd backend && mvn test
+
+# or without installing Maven or Java 21 (PowerShell, from the backend folder):
+docker run --rm -v "${PWD}:/app" -v "$HOME/.m2:/root/.m2" -w /app maven:3.9-eclipse-temurin-21 mvn test
+
+# frontend: type-check and production build
+cd frontend && npm install && npm run build
+```
+
+What the tests cover:
+
+- ticket creation, assignment and status transitions (valid and invalid)
+- authorization rules (who may view, edit, delete, assign)
+- JWT generation, tampering, wrong key and expiry
+- request validation (required fields, lengths, email format)
+
+## API overview
+
+Interactive docs: http://localhost:8080/swagger-ui.html (click **Authorize** and paste the token from `/api/auth/login`).
+
+| Area    | Endpoints                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth    | `POST /api/auth/register`, `POST /api/auth/login`                                                                                                 |
+| Tickets | `GET/POST /api/tickets`, `GET/PUT/DELETE /api/tickets/{id}`, `PATCH .../assignee`, `PATCH .../status`, `GET/POST .../comments`, `GET .../history` |
+| Users   | `GET/POST /api/users`, `PUT /api/users/{id}`, `PATCH /api/users/{id}/active`, `/api/users/me`                                                     |
+| Other   | `GET /api/categories`, `GET /api/dashboard`                                                                                                       |
+
+Full reference: [docs/API.md](docs/API.md). Database design: [docs/ERD.md](docs/ERD.md).
 
 ## Repository layout
+
 ```
 backend/      Spring Boot API (Maven)
 frontend/     React + Vite app (served by nginx in Docker)
-database/     Notes + schema copy (Flyway owns the real migrations)
+database/     Notes and a schema copy (Flyway owns the real migrations)
 docs/         API.md, ARCHITECTURE.md, ERD.md, PROGRESS.md
-screenshots/  Put screenshots here
-docker-compose.yml  .env.example
+screenshots/  Images used in this README
+docker-compose.yml
+.env.example
 ```
 
-## Run with Docker (recommended)
-```bash
-cp .env.example .env        # edit passwords / JWT_SECRET
-docker compose up --build
-```
-- App: http://localhost:3000
-- API: http://localhost:8080  ·  Swagger: http://localhost:8080/swagger-ui.html
+## Security notes
 
-## Run locally
-Requirements: JDK 21, Maven 3.9+, Node 20+, PostgreSQL 16 (or only the `db` service from compose).
-```bash
-docker compose up -d db                  # or use your own PostgreSQL
+- Passwords are stored as BCrypt hashes, never in plain text.
+- Authorization is enforced on the server in two layers: role checks on endpoints and ownership rules in the service layer.
+- Public registration always creates an `EMPLOYEE`; only an admin can create other roles.
+- Deactivated accounts cannot sign in, and their existing tokens stop working.
+- Known trade-offs: the JWT is kept in `localStorage` (an httpOnly cookie plus CSRF protection would be stronger), and there are no refresh tokens or login rate limiting yet.
 
-# backend (defaults match .env.example's database name/user; set DB_PASSWORD to your POSTGRES_PASSWORD)
-cd backend
-DB_PASSWORD=change-me-db-password mvn spring-boot:run
+## Status and roadmap
 
-# frontend (new terminal)
-cd frontend
-npm install
-npm run dev                              # http://localhost:5173 (proxies /api to :8080)
-```
+Verified: backend compiles and passes 19 unit tests, frontend type-checks and builds, the full stack runs with Docker Compose, and the admin, technician and employee workflows were exercised manually.
 
-## Demo credentials (created when `SEED_DEMO=true`)
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@helpdesk.local | Admin@123 |
-| Technician | tech@helpdesk.local | Tech@1234 |
-| Technician | tech2@helpdesk.local | Tech@1234 |
-| Employee | employee@helpdesk.local | Employee@123 |
-| Employee | employee2@helpdesk.local | Employee@123 |
+Planned improvements:
 
-These are demo-only. Set `SEED_DEMO=false` outside demos.
+- Integration tests with Testcontainers and controller security tests
+- GitHub Actions pipeline running tests and the frontend build
+- Refresh tokens and login rate limiting
+- Maven Wrapper (`mvn -N wrapper:wrapper`)
+- Email notifications and file attachments on tickets
 
-## Tests
-```bash
-cd backend && mvn test            # unit tests (no database needed)
-cd frontend && npm run build      # type-check + production build
-```
+## Author
 
-## First run checklist
-1. `cd backend && mvn test` then `mvn -DskipTests package`
-2. `cd frontend && npm install && npm run build`
-3. `cp .env.example .env && docker compose up --build`
-4. Sign in with each demo role and click through: create ticket (employee), assign + change status (technician), manage users (admin)
-5. Optional: `cd backend && mvn -N wrapper:wrapper` to add the Maven Wrapper
-
-## Documentation
-- [API reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [ERD](docs/ERD.md) · [Progress / TODO](docs/PROGRESS.md)
-
-## Screenshots
-Add images to `screenshots/` and link them here.
+**Chaima Arfaoui**
