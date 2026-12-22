@@ -11,4 +11,4 @@ RUN useradd -r -u 1001 appuser
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Xmx300m", "-XX:+UseSerialGC", "-Xss512k", "-jar", "app.jar"]

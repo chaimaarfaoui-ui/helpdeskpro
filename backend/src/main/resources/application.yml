@@ -8,11 +8,11 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate   # schema is owned by Flyway, Hibernate only validates it
+      ddl-auto: validate # schema is owned by Flyway, Hibernate only validates it
   flyway:
     enabled: true
 server:
-  port: 8080
+  port: ${PORT:8080}
 app:
   jwt:
     # DEV-ONLY default. Always override JWT_SECRET (>= 32 chars) outside local development.
