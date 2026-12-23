@@ -43,13 +43,15 @@ Sign in with one of the [demo accounts](#demo-accounts).
 | -------------- | ------------------------------------------------------------------------------------- |
 | Backend        | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA / Hibernate                |
 | Auth           | JWT (jjwt), BCrypt                                                                    |
-| Database       | PostgreSQL 16, Flyway migrations                                                      |
+| Database       | PostgreSQL (16 in Docker, 18 on Render), Flyway migrations                            |
 | API docs       | springdoc OpenAPI (Swagger UI)                                                        |
 | Tests          | JUnit 5, Mockito                                                                      |
 | Frontend       | React 18, TypeScript, Vite, Tailwind CSS, Axios, React Router, Recharts, lucide-react |
 | Infrastructure | Docker, Docker Compose, nginx, Render                                                 |
 
 ## Architecture
+
+Local Docker setup (on Render there is no nginx, see [Deployment](#deployment-render)):
 
 ```mermaid
 flowchart LR
@@ -91,7 +93,7 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 OPEN -> ASSIGNED -> IN_PROGRESS -> RESOLVED -> CLOSED
 ```
 
-Only valid transitions are allowed (a limited number of back-steps exist, defined in `TicketStatus.allowedNext()`). Every action is recorded in the ticket history.
+Only valid transitions are allowed (an Open ticket can also be closed directly, and a few back-steps exist, defined in `TicketStatus.allowedNext()`). Every action is recorded in the ticket history.
 
 ## Quick start with Docker (recommended)
 
@@ -110,10 +112,10 @@ docker compose up --build
 | Service     | URL                                   |
 | ----------- | ------------------------------------- |
 | Application | http://localhost:3000                 |
-| API         | http://localhost:8080                 |
-| Swagger UI  | http://localhost:8080/swagger-ui.html |
+| API         | http://localhost:8081                 |
+| Swagger UI  | http://localhost:8081/swagger-ui.html |
 
-> **Port 8080 already in use?** In `docker-compose.yml`, change the backend mapping from `"8080:8080"` to `"8081:8080"`. The app on port 3000 keeps working; Swagger moves to port 8081.
+> Docker publishes the API on port **8081** to avoid clashes with other programs on 8080. The app on port 3000 reaches the API inside Docker.
 
 Stop with `Ctrl+C`, then `docker compose down`. Add `-v` to also delete the database volume.
 
@@ -193,13 +195,13 @@ cd frontend && npm install && npm run build
 What the tests cover:
 
 - ticket creation, assignment and status transitions (valid and invalid)
-- authorization rules (who may view, edit, delete, assign)
+- authorization rules (who may view, delete, assign and change status)
 - JWT generation, tampering, wrong key and expiry
 - request validation (required fields, lengths, email format)
 
 ## API overview
 
-Interactive docs: http://localhost:8080/swagger-ui.html (click **Authorize** and paste the token from `/api/auth/login`).
+Interactive docs: http://localhost:8081/swagger-ui.html with Docker (port 8080 without Docker) (click **Authorize** and paste the token from `/api/auth/login`).
 
 | Area    | Endpoints                                                                                                                                         |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
